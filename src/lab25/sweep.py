@@ -15,18 +15,10 @@ from .parsing import extract_raw_box
 from .prompts import PROBE_SYSTEM_PROMPT, PROBE_USER_PROMPT
 
 
-def _is_true(value) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        return value.strip().lower() in ("true", "1", "yes")
-    return bool(value)
-
-
 def find_sweet_spot(rows: list[dict]) -> int | None:
     """max_pixels THẤP NHẤT mà box còn sống (box_survived True), hoặc None nếu không mức nào sống."""
-    survived = [int(r["max_pixels"]) for r in rows if _is_true(r.get("box_survived"))]
-    return min(survived) if survived else None
+    # TODO(student): implement theo docstring ở trên.
+    raise NotImplementedError("TODO: find_sweet_spot")
 
 
 def run_sweep(client, submission: str | Path, converter, levels=DEFAULT_SWEEP_LEVELS) -> list[dict]:
