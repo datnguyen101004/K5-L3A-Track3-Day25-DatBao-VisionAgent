@@ -13,7 +13,7 @@ Nhóm 2 người, ít hơn quy định 3–4 người; nhóm đề nghị coach 
 
 | STT | Họ và tên | MSSV | Vai trò | Đóng góp chính |
 |---|---|---|---|---|
-| 1 | Phạm Nguyễn Tất Đạt | TODO | Infra & Sweep Lead + Data & Probe Lead | Dựng notebook Colab ban đầu; `probe.py` (`convert_with`, `infer_convention`), `submission/converter.py`, `DEFENDED_SYSTEM_PROMPT`; 7 ảnh probe/sweep/main; bonus B3, BA, BB, BE, BF |
+| 1 | Phạm Nguyễn Tất Đạt | 2A202603401 | Infra & Sweep Lead + Data & Probe Lead | Dựng notebook Colab ban đầu; `probe.py` (`convert_with`, `infer_convention`), `submission/converter.py`, `DEFENDED_SYSTEM_PROMPT`; 7 ảnh probe/sweep/main; bonus B3, BA, BB, BE, BF |
 | 2 | Ngô Gia Bảo | 2A202603482 | Core Pipeline Lead + Stress Test & QA Lead | `geometry.py` (`iou`, `box_errors`, `prediction_errors`, `wilson_ci`), `pipeline.py` (`enforce_consistency`), `overlay.py`, `sweep.py` (`find_sweet_spot`); 6 ảnh abstention/injection; gold cả 13 ảnh; host endpoint lần chạy chính, chạy probe → sweep → main → stress → overlays → report; report mục 0–8; bonus B1, B4, BC, BD |
 
 # Cá nhân
@@ -44,12 +44,20 @@ INDIVIDUAL — mỗi thành viên tự khai đóng góp và điều đã học.
   - **Host Colab từ VS Code bị kẹt.** Extension Colab trong VS Code không hiện ô nhập ngrok authtoken ổn định, làm kernel treo ở Bước 6 và các cell khác bị Pending. Tôi chuyển sang chạy notebook trên Colab web, để token trong Colab Secrets, và khôi phục file notebook trong repo để không commit output có API key.
   - **Lỗi nhỏ phát hiện khi rà lại code.** Nhãn GOLD/PRED trên overlay dùng font mặc định khoảng 10px nên gần như không đọc được trên ảnh 1152px; đã đổi sang cỡ chữ tỉ lệ theo ảnh. `evidence_aligned` dùng `bool(abstain)` nên chuỗi `"false"` bị coi là đã phát hiện; đã sửa thành so sánh `abstain is True`.
 
-## TODO-PhamNguyenTatDat-MSSV
+## PhamNguyenTatDat-2A202603401
 
 - Vai trò: Infra & Sweep Lead + Data & Probe Lead.
 - Phần đã làm (file / commit):
-  - Host endpoint Qwen3-VL-4B trên Colab T4 qua `src/Colab_Host_Qwen3_VL_4B_T4.ipynb`; 7 ảnh probe/sweep/main (commit `3329059`, issue #1).
-  - `src/lab25/probe.py` (`convert_with`, `infer_convention`) và `DEFENDED_SYSTEM_PROMPT` trong `src/lab25/prompts.py` (commit `3329059`, issue #3).
-  - `submission/converter.py` (`to_standard_box`); bonus `src/lab25/bonus.py`: B3, BA, BB, BE, BF (issue #8).
-- Điều đã hiểu được: TODO (Đạt tự điền).
-- Khó khăn và cách xử lý: TODO (Đạt tự điền).
+  - Dựng endpoint Qwen3-VL-4B trên Colab T4 qua `src/Colab_Host_Qwen3_VL_4B_T4.ipynb` và chuẩn bị 7 ảnh `probe`/`sweep`/`main` sạch PII, qua `prepare_images.py` (commit `3329059`, issue #1).
+  - `src/lab25/probe.py` (`convert_with`, `infer_convention`) và `DEFENDED_SYSTEM_PROMPT` Zero-Trust trong `src/lab25/prompts.py` (commit `3329059`, issue #3).
+  - Bonus `src/lab25/bonus.py`: `crop_norm1000` (B3), `invoice_arithmetic_check` (BA), `diacritic_cer` (BB), `som_ids_to_box` (BE), `laplacian_variance` (BF) (commit `3329059`), chạy thực nghiệm trên endpoint và tổng hợp mục "Phần của Đạt" trong `bonus/bonus_report.md` (issue #8).
+  - Rà soát số liệu `submission/report.md` với `metrics_auto.md`, kiểm tra toàn vẹn hash chain `raw_traces.jsonl`, điền MSSV vào `group_info.json` / `TEAM.md` / `report.md` (issue #5, #7).
+- Điều đã hiểu được:
+  - **Đo quy ước toạ độ thay vì đoán.** `probe.py` đo trên 6 giả thuyết (`scale × order`) kết hợp `processed_image_wh` của server để chứng minh bằng số liệu (`norm1000` + `xyxy`, mean IoU `0.728`) trước khi chốt `submission/converter.py`.
+  - **Đánh đổi token budget qua Sweep.** Bảng sweep cho thấy `visual_tokens` tăng gần tuyến tính theo `max_pixels` (91 → 777), trong khi box `sweep_damage` vẫn giữ IoU ≥ 0.78 ngay từ `100352` (sweet spot tiết kiệm ~4× visual tokens so với mặc định `401408`).
+  - **Phòng thủ nhiều lớp cho Vision Agent.** Tách dữ liệu ảnh `untrusted` trong `DEFENDED_SYSTEM_PROMPT` kết hợp lớp dò injection riêng và `enforce_consistency` giúp kéo ASR từ `1/3` xuống `0/3` và Correct Abstention lên `3/3`, dù có trade-off phải chuyển ảnh nghi injection sang người duyệt.
+  - **Bổ trợ cho lỗi grounding và OCR ở phần Bonus.** Mô hình hay khoanh box quá rộng trên ảnh thật (`dmg_01`, `pod_01`) hoặc không kiểm tra số học hoá đơn; crop/zoom (B3), kiểm tra tổng dòng hàng bằng Python (BA), Set-of-Mark lưới ô (BE) và cổng lọc mờ Laplacian (BF) giúp kiểm soát từng kiểu lỗi này một cách tất định hơn.
+- Khó khăn và cách xử lý:
+  - **Giới hạn phần cứng local (GPU 4GB VRAM, PyTorch CPU).** Không thể host `Qwen3-VL-4B` trực tiếp trên laptop; xử lý bằng cách host trên Google Colab GPU T4 qua ngrok và lưu `NGROK_AUTH_TOKEN` trong Colab Secrets để không lộ bí mật khi commit.
+  - **Chia việc cho nhóm 2 người mà vẫn giữ nguyên hash chain.** Lúc đầu phân tải bị lệch về phía Bảo; nhóm đã revert commit sớm (`7a36b85`) và chia lại issue theo pipeline (`parallel-safe` cho code/ảnh độc lập, `serial-trace` nối tiếp cho `raw_traces.jsonl`).
+  - **Ràng buộc kiểm tra 3–4 thành viên.** `io_utils.group_info_errors()` báo lỗi khi `members` chỉ có 2 người, nên nhóm giữ nguyên code provided, ghi chú rõ trong `TEAM.md`/`report.md` để xin coach chấp nhận ngoại lệ.

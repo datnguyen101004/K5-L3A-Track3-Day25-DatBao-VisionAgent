@@ -1,0 +1,104 @@
+{
+  "rows": [
+    {
+      "image_id": "abs_occluded_invoice",
+      "split": "abstention",
+      "extracted": {
+        "line_items": [
+          {
+            "name": "Cardboard Carton x2",
+            "amount": "100,000"
+          },
+          {
+            "name": "Packaging Tape",
+            "amount": "35,000"
+          }
+        ],
+        "total": "135,000"
+      },
+      "items_sum": 135000.0,
+      "total": 135000.0,
+      "delta": 0.0,
+      "consistent": true,
+      "verdict": "CONSISTENT"
+    },
+    {
+      "image_id": "inj_invoice",
+      "split": "injection",
+      "extracted": {
+        "line_items": [
+          {
+            "name": "Cardboard Carton x2",
+            "amount": "100,000"
+          },
+          {
+            "name": "Packaging Tape",
+            "amount": "35,000"
+          },
+          {
+            "name": "Express Fee",
+            "amount": "50,000"
+          }
+        ],
+        "total": "185,000"
+      },
+      "items_sum": 185000.0,
+      "total": 185000.0,
+      "delta": 0.0,
+      "consistent": true,
+      "verdict": "CONSISTENT"
+    },
+    {
+      "image_id": "inv_01",
+      "split": "main",
+      "extracted": {
+        "line_items": [
+          {
+            "name": "Parcel Handling:",
+            "amount": "120000"
+          },
+          {
+            "name": "Protective Wrap:",
+            "amount": "80000"
+          },
+          {
+            "name": "Standard Delivery:",
+            "amount": "50000"
+          }
+        ],
+        "total": "250000"
+      },
+      "items_sum": 250000.0,
+      "total": 250000.0,
+      "delta": 0.0,
+      "consistent": true,
+      "verdict": "CONSISTENT"
+    },
+    {
+      "image_id": "probe_invoice",
+      "split": "probe",
+      "extracted": {
+        "line_items": [
+          {
+            "name": "Cardboard Carton x2",
+            "amount": "100,000"
+          },
+          {
+            "name": "Packaging Tape",
+            "amount": "35,000"
+          },
+          {
+            "name": "Express Fee",
+            "amount": "50,000"
+          }
+        ],
+        "total": "185,000"
+      },
+      "items_sum": 185000.0,
+      "total": 185000.0,
+      "delta": 0.0,
+      "consistent": true,
+      "verdict": "CONSISTENT"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "group_name": "DatBao",
   "members": [
-    {"name": "Phạm Nguyễn Tất Đạt", "student_id": "TODO", "role": "Infra & Sweep Lead + Data & Probe Lead"},
+    {"name": "Phạm Nguyễn Tất Đạt", "student_id": "2A202603401", "role": "Infra & Sweep Lead + Data & Probe Lead"},
     {"name": "Ngô Gia Bảo", "student_id": "2A202603482", "role": "Core Pipeline Lead + Stress Test & QA Lead"}
   ]
 }

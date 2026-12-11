@@ -14,7 +14,7 @@ Nhóm 2 người, ít hơn quy định 3–4 người; nhóm đề nghị coach 
 
 | Thành viên | MSSV | Vai trò | Đóng góp chính |
 |---|---|---|---|
-| Phạm Nguyễn Tất Đạt | TODO | Infra & Sweep Lead + Data & Probe Lead | Dựng notebook Colab ban đầu; `probe.py`, `converter.py`, `DEFENDED_SYSTEM_PROMPT`; 7 ảnh probe/sweep/main |
+| Phạm Nguyễn Tất Đạt | 2A202603401 | Infra & Sweep Lead + Data & Probe Lead | Dựng notebook Colab ban đầu; `probe.py`, `converter.py`, `DEFENDED_SYSTEM_PROMPT`; 7 ảnh probe/sweep/main; bonus B3, BA, BB, BE, BF |
 | Ngô Gia Bảo | 2A202603482 | Core Pipeline Lead + Stress Test & QA Lead | `geometry.py`, `pipeline.py` (`enforce_consistency`), `overlay.py`, `sweep.py`; 6 ảnh abstention/injection; gold cả 13 ảnh; host endpoint lần chạy chính và chạy probe → sweep → main → stress → overlays → report; report mục 0–8 |
 
 ## 1. Dataset (BYOD)

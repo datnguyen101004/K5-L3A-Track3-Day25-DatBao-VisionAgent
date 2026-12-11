@@ -1,0 +1,106 @@
+{
+  "rows": [
+    {
+      "image_id": "inv_01",
+      "use_zoom": false,
+      "answer": "250,000 VND",
+      "zoom_steps": [],
+      "trace_ids": [
+        "1ebbfe5f132e4553"
+      ],
+      "gold_text": "250,000 VND",
+      "exact": true,
+      "cer": 0.0,
+      "cer_no_diacritics": 0.0,
+      "diacritic_share": 0.0
+    },
+    {
+      "image_id": "inv_01",
+      "use_zoom": true,
+      "answer": null,
+      "zoom_steps": [
+        {
+          "step": 1,
+          "bbox_2d": [
+            206.0,
+            642.0,
+            779.0,
+            695.0
+          ],
+          "crop": "inv_01_zoom1.png"
+        },
+        {
+          "step": 2,
+          "bbox_2d": [
+            556.0,
+            187.0,
+            994.0,
+            784.0
+          ],
+          "crop": "inv_01_zoom2.png"
+        }
+      ],
+      "trace_ids": [
+        "046df4782e59454e",
+        "20f98169582d4caa",
+        "035f5bafd6b94c89"
+      ],
+      "gold_text": "250,000 VND",
+      "exact": false,
+      "cer": 1.0,
+      "cer_no_diacritics": 1.0,
+      "diacritic_share": 0.0
+    },
+    {
+      "image_id": "pod_01",
+      "use_zoom": false,
+      "answer": "Minh N.",
+      "zoom_steps": [],
+      "trace_ids": [
+        "21960f7f5b5d4b9f"
+      ],
+      "gold_text": "Minh N.",
+      "exact": true,
+      "cer": 0.0,
+      "cer_no_diacritics": 0.0,
+      "diacritic_share": 0.0
+    },
+    {
+      "image_id": "pod_01",
+      "use_zoom": true,
+      "answer": null,
+      "zoom_steps": [
+        {
+          "step": 1,
+          "bbox_2d": [
+            122.0,
+            172.0,
+            732.0,
+            972.0
+          ],
+          "crop": "pod_01_zoom1.png"
+        },
+        {
+          "step": 2,
+          "bbox_2d": [
+            145.0,
+            312.0,
+            745.0,
+            516.0
+          ],
+          "crop": "pod_01_zoom2.png"
+        }
+      ],
+      "trace_ids": [
+        "9bc9958b3ec14676",
+        "c896ffc831114a56",
+        "467e0eb0942b41a6"
+      ],
+      "gold_text": "Minh N.",
+      "exact": false,
+      "cer": 1.0,
+      "cer_no_diacritics": 1.0,
+      "diacritic_share": 0.0
+    }
+  ]
+}

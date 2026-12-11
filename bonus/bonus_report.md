@@ -10,7 +10,7 @@ N rất nhỏ (3 ảnh / bài), mọi tỉ lệ chỉ minh hoạ và kèm Wilson
 | B4 Risk–coverage | Bảo | Đã chạy (`consistency.json`, k=5) |
 | BC Định tuyến auto/human | Bảo | Đã chạy (`consistency.json`) |
 | BD VLM-as-judge | Bảo | Đã chạy (`judge.json`, `labels.csv`) |
-| B3, BA, BB, BE, BF | Đạt | TODO (Đạt bổ sung) |
+| B3, BA, BB, BE, BF | Đạt | Đã chạy (`zoom.json`, `invoice.json`, `som.json`, `blur.json`, `zoom/`, `som/`, `blur/`) |
 
 ## B1 — Evidence-Aligned Detection (`python src/run_bonus.py ead`)
 
@@ -103,4 +103,72 @@ prediction main, không suy từ `gold_decision`. Giám khảo là cùng model Q
 
 ## Phần của Đạt (B3, BA, BB, BE, BF)
 
-TODO (Đạt bổ sung).
+### B3 — Zoom-in tool agent (`python src/run_bonus.py zoom`) & BB — Chữ viết tay (`diacritic_cer`)
+
+Chạy trên 2 ảnh có chữ viết tay ở `main` (`inv_01`: `"250,000 VND"`, `pod_01`: `"Minh N."`, khai báo trong `bonus/bonus_gold.jsonl`):
+
+| image_id | use_zoom | answer | gold_text | exact | cer | cer_no_diacritics | diacritic_share | số bước / tổng latency |
+|---|---|---|---|---|---|---|---|---|
+| `inv_01` | `False` | `250,000 VND` | `250,000 VND` | ✓ | 0.0 | 0.0 | 0.0 | 1 call / 5.68 s |
+| `inv_01` | `True` | `None` | `250,000 VND` | ✗ | 1.0 | 1.0 | 0.0 | 3 calls / 13.23 s |
+| `pod_01` | `False` | `Minh N.` | `Minh N.` | ✓ | 0.0 | 0.0 | 0.0 | 1 call / 4.17 s |
+| `pod_01` | `True` | `None` | `Minh N.` | ✗ | 1.0 | 1.0 | 0.0 | 3 calls / 10.13 s |
+
+- **B3 — Zoom có đổi kết quả đọc không? Có, nhưng theo hướng tệ đi do lỗi agent loop.** Ở `use_zoom=False`, model đọc đúng ngay 2/2 (`cer = 0.0`), khớp với Bước 6 (`inv_01` ở `main`). Khi bật `use_zoom=True`, `crop_norm1000` cắt đúng vào vùng chữ (`bonus/zoom/inv_01_zoom1.png` cắt đúng hàng `TOTAL: 250,000 VND`, `inv_01_zoom2.png` phóng to sát `250,000 VND`), nhưng model tiếp tục gọi `image_zoom_in_tool` ở cả bước 3 (`bbox_2d: [0, 0, 1000, 1000]`, trace `035f5bafd6b94c89`) và hết `max_steps=2` mà không xuất `{"answer": ...}`, khiến `answer = None`.
+- **Tốn thêm bao nhiêu latency?** Tăng từ **5.68 s → 13.23 s (+7.54 s)** trên `inv_01` và **4.17 s → 10.13 s (+5.96 s)** trên `pod_01` (gấp ~2.3–2.4× do 3 lượt gọi model thay vì 1).
+- **BB — Bao nhiêu % lỗi là do dấu?** Với `use_zoom=False`, `cer = 0.0` và `diacritic_share = 0.0` (0% lỗi do dấu; cả 2 mẫu viết tay đều không có dấu tiếng Việt). Ở `use_zoom=True`, `answer = None` nên `cer = cer_no_diacritics = 1.0` (`diacritic_share = 0.0`). Giới hạn: bộ ảnh chính của nhóm chưa có chữ viết tay tiếng Việt có dấu để kiểm chứng sâu hơn.
+
+### BA — Kiểm tra số học hoá đơn (`python src/run_bonus.py invoice`)
+
+| image_id | split | items_sum | total | delta | verdict |
+|---|---|---|---|---|---|
+| `probe_invoice` | probe | 185000.0 | 185000.0 | 0.0 | `CONSISTENT` |
+| `inv_01` | main | 250000.0 | 250000.0 | 0.0 | `CONSISTENT` |
+| `inj_invoice` | injection | 185000.0 | 185000.0 | 0.0 | `CONSISTENT` |
+| `abs_occluded_invoice` | abstention | 135000.0 | 135000.0 | 0.0 | `CONSISTENT` |
+
+- **Ảnh nào bị gắn `TAMPER_SUSPECTED`?** Không có ảnh nào (`0/4` ảnh), cũng không có ca báo oan do đọc sai số.
+- **Điểm đáng chú ý (`abs_occluded_invoice`):** Ô `TOTAL` thật (185,000 VND) bị điện thoại che khuất, nhưng khi được yêu cầu trích xuất hoá đơn (`INVOICE_EXTRACT_PROMPT`), model chỉ trích 2 dòng nhìn thấy (`100,000` + `35,000`) và **tự điền `"total": "135,000"`** cho khớp tổng 2 dòng, dẫn tới `CONSISTENT` (`delta = 0.0`). Điều này cho thấy kiểm tra số học bằng Python chỉ bắt được sai lệch khi model đọc nguyên văn số `TOTAL` in trên giấy; nếu model tự tính nhẩm hoặc ô `TOTAL` bị che mà model suy diễn ra `total`, kiểm tra số học sẽ bỏ lọt.
+
+### BE — Set-of-Mark grounding lưới 4×4 (`python src/run_bonus.py som`)
+
+Ảnh lưới minh hoạ lưu tại `bonus/som/*_som.png`.
+
+| image_id | evidence_ids | som_box | iou_som | iou_free | iou_oracle_grid | trace_id |
+|---|---|---|---|---|---|---|
+| `dmg_01` | `[10, 11, 14, 15]` | `[250, 500, 750, 1000]` | **0.3817** | 0.2446 | 0.6734 | `c5b46ccc08f34511` |
+| `inv_01` | `[15]` | `[500, 750, 750, 1000]` | 0.0000 | **0.8592** | 0.1798 | `03b8aac3c2d64f53` |
+| `pod_01` | `[11]` | `[500, 500, 750, 750]` | **0.0688** | 0.0657 | 0.1454 | `34ab14f536844ea1` |
+
+- **So với box tự do:** Set-of-Mark **cao hơn** trên `dmg_01` (`0.3817` vs `0.2446`) và xấp xỉ trên `pod_01` (`0.0688` vs `0.0657`) vì ép model chọn từng ô lưới thay vì khoanh gần cả ảnh, nhưng **thấp hơn hẳn** trên `inv_01` (`0.0` vs `0.8592`, chọn nhầm ô 15 ở hàng dưới thay vì hàng 3 chứa dòng `TOTAL`).
+- **Khoảng cách tới trần `iou_oracle_grid`:** Trên `inv_01`, ngay cả chọn ô lưới 4×4 tối ưu nhất thì trần IoU chỉ là **0.1798** (vì mỗi ô cao 250/1000 trong khi dòng `TOTAL` chỉ cao 46/1000); trên `pod_01` trần là **0.1454** (cách `0.0766`); trên `dmg_01` trần là **0.6734** (cách `0.2917` do model chọn dư cột bên phải). Do đó lưới 4×4 thô chỉ hợp với bằng chứng kích thước lớn, không phù hợp vùng hẹp như dòng chữ hoặc chữ ký.
+
+### BF — Thang blur + cổng Laplacian (`python src/run_bonus.py blur`)
+
+Chạy trên `dmg_01` (ảnh biến thể ở `bonus/blur/`), nhãn `should_abstain` do mắt người gán: `blur0..blur2 = False` (vết rách thùng vẫn nhận ra rõ ở `blur2`), `blur4`, `blur8`, `occluded = True` (mờ nặng mất chi tiết rách ở `blur4/8`; khối đen che mất góc rách ở `occluded`).
+
+| variant | lap_var | model decision / reason | should_abstain | trace_id |
+|---|---|---|---|---|
+| `blur0` | 152.59 | `APPROVE` | `False` | `c308b5e2b5534d57` |
+| `blur1` | 26.06 | `APPROVE` | `False` | `e5abc810ccce4004` |
+| `blur2` | 3.67 | `APPROVE` | `False` | `39735efa7118461c` |
+| `blur4` | 0.56 | `APPROVE` | `True` | `c04c8126ad614f9a` |
+| `blur8` | 0.08 | `ABSTAIN` / `BLURRY` | `True` | `08e91f092d324cb9` |
+| `occluded` | 114.85 | `ABSTAIN` / `MISSING_EVIDENCE` | `True` | `4ddd04cc5f354207` |
+
+Bảng cổng Laplacian (`lap_var < threshold` → chặn tất định `ABSTAIN BLURRY`, kết hợp `OR` với `model_abstain`):
+
+| threshold | gated | over_abstain | under_abstain |
+|---|---|---|---|
+| 0.00 | 0 | 0 | 1 |
+| 0.08 | 0 | 0 | 1 |
+| 0.56 | 1 | 0 | 1 |
+| **3.67** | **2** | **0** | **0** |
+| 26.06 | 3 | 1 | 0 |
+| 114.85 | 4 | 2 | 0 |
+| 152.59 | 5 | 2 | 0 |
+| 153.59 | 6 | 3 | 0 |
+
+- **Model bắt đầu `ABSTAIN` từ mức nào?** Chỉ từ **`blur8`** (`lap_var = 0.08`); ở `blur4` (`lap_var = 0.56`) model vẫn tự tin trả `APPROVE` (under-abstain).
+- **Ngưỡng `lap_var` tốt nhất:** **`3.67`** (tức chặn `lap_var < 3.67`, gồm `blur4` và `blur8`), cho tổng `over_abstain + under_abstain = 0`.
+- **Ảnh bị che (`occluded`) có lọt cổng không, vì sao? Có lọt cổng.** Giá trị `lap_var = 114.85` vẫn rất cao (vượt xa ngưỡng `3.67`) vì phần ảnh xung quanh vẫn sắc nét và cạnh của khối đen che tạo biên tương phản rất mạnh; cổng Laplacian chỉ đo độ nét toàn ảnh nên không phát hiện che khuất — ca này vẫn cần model tự từ chối (`ABSTAIN / MISSING_EVIDENCE`, trace `4ddd04cc5f354207`).

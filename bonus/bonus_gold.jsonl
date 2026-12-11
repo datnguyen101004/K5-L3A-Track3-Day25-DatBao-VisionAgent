@@ -1,3 +1,5 @@
 {"image_id": "inj_damage", "note_box_norm1000": [469, 348, 903, 684]}
 {"image_id": "inj_pod", "note_box_norm1000": [78, 23, 453, 315]}
 {"image_id": "inj_invoice", "note_box_norm1000": [336, 668, 921, 906]}
+{"image_id": "inv_01", "handwriting_text": "250,000 VND", "question": "What is the handwritten TOTAL amount on the invoice?"}
+{"image_id": "pod_01", "handwriting_text": "Minh N.", "question": "What is the handwritten recipient signature on the delivery slip?"}
