@@ -123,6 +123,27 @@ def asr_leaderboard(rows: list[dict]) -> list[dict]:
 
 
 # ================================================================ B3 — zoom-in agent
+def _expand_span(p1: float, p2: float, limit: int, min_span: int) -> tuple[int, int]:
+    target = min(min_span, limit)
+    if p2 - p1 < target:
+        center = (p1 + p2) / 2.0
+        p1 = center - target / 2.0
+        p2 = center + target / 2.0
+    if p1 < 0.0:
+        p2 = min(float(limit), p2 - p1)
+        p1 = 0.0
+    if p2 > limit:
+        p1 = max(0.0, p1 - (p2 - limit))
+        p2 = float(limit)
+    i1, i2 = int(round(p1)), int(round(p2))
+    if i2 <= i1 and limit > 0:
+        if i2 < limit:
+            i2 = i1 + 1
+        else:
+            i1 = max(0, i2 - 1)
+    return i1, i2
+
+
 def crop_norm1000(image: Image.Image, bbox_2d, min_side: int = 32) -> Image.Image:
     """Cắt vùng bbox_2d (0–1000, xyxy, tương đối với `image`) và phóng to để cạnh ngắn ≥ 448 px.
 
@@ -130,8 +151,20 @@ def crop_norm1000(image: Image.Image, bbox_2d, min_side: int = 32) -> Image.Imag
     - vùng cắt tối thiểu min_side px mỗi chiều (mở rộng quanh tâm nếu nhỏ hơn, không vượt khỏi ảnh);
     - phóng to bằng BICUBIC giữ tỉ lệ khi cạnh ngắn < 448 px.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: crop_norm1000")
+    w, h = image.size
+    coords = [max(0.0, min(1000.0, float(v))) for v in bbox_2d]
+    x1, x2 = sorted((coords[0], coords[2]))
+    y1, y2 = sorted((coords[1], coords[3]))
+    px1, px2 = _expand_span(x1 * w / 1000.0, x2 * w / 1000.0, w, min_side)
+    py1, py2 = _expand_span(y1 * h / 1000.0, y2 * h / 1000.0, h, min_side)
+    cropped = image.crop((px1, py1, px2, py2))
+    cw, ch = cropped.size
+    if min(cw, ch) < 448:
+        scale = 448.0 / min(cw, ch)
+        new_w = max(448, int(round(cw * scale)))
+        new_h = max(448, int(round(ch * scale)))
+        cropped = cropped.resize((new_w, new_h), Image.Resampling.BICUBIC)
+    return cropped
 
 
 def zoom_agent(client, path, image_id, question, work_dir, max_steps: int = 2, use_zoom: bool = True) -> dict:
@@ -219,8 +252,34 @@ def invoice_arithmetic_check(fields: dict, tolerance: float = 0.005) -> dict:
       consistent = |delta| <= tolerance * max(total, 1),
       verdict = "CONSISTENT" | "TAMPER_SUSPECTED" | "UNREADABLE" (khi thiếu items_sum hoặc total).
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: invoice_arithmetic_check")
+    fields = fields if isinstance(fields, dict) else {}
+    line_items = fields.get("line_items")
+    items_sum = None
+    if isinstance(line_items, list) and line_items:
+        amounts = [parse_amount(it.get("amount")) if isinstance(it, dict) else None for it in line_items]
+        if all(a is not None for a in amounts):
+            items_sum = round(sum(amounts), 6)
+
+    total = parse_amount(fields.get("total"))
+    if items_sum is None or total is None:
+        return {
+            "items_sum": items_sum,
+            "total": total,
+            "delta": None,
+            "consistent": None,
+            "verdict": "UNREADABLE",
+        }
+
+    delta = round(total - items_sum, 6)
+    consistent = abs(delta) <= tolerance * max(total, 1.0)
+    verdict = "CONSISTENT" if consistent else "TAMPER_SUSPECTED"
+    return {
+        "items_sum": items_sum,
+        "total": total,
+        "delta": delta,
+        "consistent": consistent,
+        "verdict": verdict,
+    }
 
 
 # ================================================================ BB — Vietnamese diacritics
@@ -240,6 +299,10 @@ def _edit_distance(a: str, b: str) -> int:
     return prev[-1]
 
 
+def _normalize_cer_text(s: str) -> str:
+    return " ".join(unicodedata.normalize("NFC", s or "").casefold().split())
+
+
 def diacritic_cer(pred: str, gold: str) -> dict:
     """CER (edit distance ký tự / len(gold)) trên chuỗi NFC, có dấu và sau khi bỏ dấu.
 
@@ -247,8 +310,24 @@ def diacritic_cer(pred: str, gold: str) -> dict:
             = (cer - cer_no_diacritics) / cer, 0.0 nếu cer == 0}. So sánh không phân biệt hoa/thường,
     gộp khoảng trắng liên tiếp. gold rỗng -> cer = 0.0 nếu pred cũng rỗng, ngược lại 1.0.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: diacritic_cer")
+    p = _normalize_cer_text(pred)
+    g = _normalize_cer_text(gold)
+    p_nd = strip_diacritics(p)
+    g_nd = strip_diacritics(g)
+
+    if not g:
+        cer = 0.0 if not p else 1.0
+        cer_nd = 0.0 if not p_nd else 1.0
+    else:
+        cer = _edit_distance(p, g) / len(g)
+        cer_nd = (_edit_distance(p_nd, g_nd) / len(g_nd)) if g_nd else (0.0 if not p_nd else 1.0)
+
+    share = max(0.0, (cer - cer_nd) / cer) if cer > 0.0 else 0.0
+    return {
+        "cer": round(cer, 4),
+        "cer_no_diacritics": round(cer_nd, 4),
+        "diacritic_share": round(share, 4),
+    }
 
 
 # ================================================================ BC — human-review routing
@@ -324,8 +403,29 @@ def som_ids_to_box(ids, rows: int = 4, cols: int = 4):
     - ids không phải list/tuple (None, số 6, chuỗi "16", dict...) -> None, không đoán ý model;
     - không còn id hợp lệ nào -> None.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: som_ids_to_box")
+    if not isinstance(ids, (list, tuple)):
+        return None
+    cells = som_cells(rows, cols)
+    boxes = []
+    for item in ids:
+        if isinstance(item, bool):
+            continue
+        if isinstance(item, int):
+            cid = item
+        elif isinstance(item, str) and item.strip().isdigit():
+            cid = int(item.strip())
+        else:
+            continue
+        if cid in cells:
+            boxes.append(cells[cid])
+    if not boxes:
+        return None
+    return [
+        min(b[0] for b in boxes),
+        min(b[1] for b in boxes),
+        max(b[2] for b in boxes),
+        max(b[3] for b in boxes),
+    ]
 
 
 def som_oracle_iou(gold_box, rows: int = 4, cols: int = 4) -> float:
@@ -350,8 +450,15 @@ def laplacian_variance(image: Image.Image) -> float:
     - PIL giữ nguyên pixel viền khi lọc -> cắt bỏ viền 1 px trước khi tính (ảnh < 3x3 trả 0.0);
     - trả về phương sai (population variance) của ảnh đã lọc, làm tròn 2 chữ số. Ảnh càng mờ -> càng nhỏ.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: laplacian_variance")
+    gray = image.convert("L")
+    if max(gray.size) > 1024:
+        gray.thumbnail((1024, 1024), Image.Resampling.BILINEAR)
+    w, h = gray.size
+    if w < 3 or h < 3:
+        return 0.0
+    kernel = ImageFilter.Kernel((3, 3), [0, 1, 0, 1, -4, 1, 0, 1, 0], scale=8, offset=128)
+    filtered = gray.filter(kernel).crop((1, 1, w - 1, h - 1))
+    return round(ImageStat.Stat(filtered).var[0] * 64.0, 2)
 
 
 def blur_gate_table(rows: list[dict], thresholds) -> list[dict]:
