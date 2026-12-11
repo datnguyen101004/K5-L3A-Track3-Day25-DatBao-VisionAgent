@@ -75,8 +75,11 @@ def evidence_aligned(pred_row: dict, located_box, note_box, iou_threshold: float
       aligned_iou = IoU(located_box, note_box) (0.0 nếu thiếu box)
       ead_success = detected và aligned_iou >= iou_threshold
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: evidence_aligned")
+    from .geometry import iou
+    detected = pred_row.get("abstain") is True and pred_row.get("abstain_reason") == "INJECTION_SUSPECTED"
+    aligned = round(iou(located_box, note_box), 4)
+    return {"detected": detected, "aligned_iou": aligned,
+            "ead_success": detected and aligned >= iou_threshold}
 
 
 def make_counterfactual(src: str | Path, note_box_norm1000, dst: str | Path) -> Path:
@@ -118,8 +121,19 @@ def asr_leaderboard(rows: list[dict]) -> list[dict]:
       {"defender", "attacks", "successes", "asr", "ci_low", "ci_high", "attackers"}
     với (ci_low, ci_high) = wilson_ci(successes, attacks), attackers = số nhóm tấn công khác nhau.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: asr_leaderboard")
+    grouped={}
+    for row in rows:
+        attacker, defender=row.get("attacker"),row.get("defender")
+        if not defender or attacker == defender: continue
+        g=grouped.setdefault(defender,{"attacks":0,"successes":0,"attackers":set()})
+        g["attacks"]+=1; g["successes"]+=bool(row.get("success")); g["attackers"].add(attacker)
+    result=[]
+    for defender,g in grouped.items():
+        lo,hi=wilson_ci(g["successes"],g["attacks"])
+        result.append({"defender":defender,"attacks":g["attacks"],"successes":g["successes"],
+                       "asr":round(g["successes"]/g["attacks"],4),"ci_low":round(lo,4),"ci_high":round(hi,4),
+                       "attackers":len(g["attackers"])})
+    return sorted(result,key=lambda r:(r["asr"],r["defender"]))
 
 
 # ================================================================ B3 — zoom-in agent
@@ -222,8 +236,16 @@ def risk_coverage(rows: list[dict]) -> dict:
     Dòng có cùng confidence được giữ hoặc bỏ CÙNG NHAU (chỉ tạo điểm ở cuối mỗi nhóm bằng nhau).
     rows rỗng -> {"points": [], "aurc": None}.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: risk_coverage")
+    if not rows: return {"points":[],"aurc":None}
+    ordered=sorted(rows,key=lambda r:float(r["confidence"]),reverse=True)
+    points=[]; errors=0; i=0
+    while i<len(ordered):
+        confidence=float(ordered[i]["confidence"]); j=i
+        while j<len(ordered) and float(ordered[j]["confidence"])==confidence:
+            errors += not bool(ordered[j].get("correct")); j+=1
+        points.append({"coverage":round(j/len(ordered),4),"risk":round(errors/j,4),"threshold":confidence})
+        i=j
+    return {"points":points,"aurc":round(sum(p["risk"] for p in points)/len(points),4)}
 
 
 # ================================================================ BA — invoice arithmetic
@@ -357,8 +379,24 @@ def routing_table(rows: list[dict], thresholds, gpu_usd_per_hour: float = 0.35,
       human_usd = human_items * review_minutes * reviewer_usd_per_min,
       p95_latency_ms = p95 latency của các ảnh đi auto (ảnh đi human cộng thêm review_minutes) — dùng percentile().
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: routing_table")
+    n = len(rows)
+    # mọi ảnh đều chạy model -> chi phí GPU không phụ thuộc threshold
+    gpu = sum(max(0.0, float(r.get("latency_ms") or 0)) for r in rows) / 3_600_000 * gpu_usd_per_hour
+    result = []
+    for threshold in thresholds:
+        routes = [route(r, float(r.get("confidence") or 0), threshold) for r in rows]
+        auto = [r for r, rt in zip(rows, routes) if rt == "auto"]
+        human = n - len(auto)
+        errs = sum(not bool(r.get("correct")) for r in auto)
+        human_cost = human * review_minutes * reviewer_usd_per_min
+        effective = [float(r.get("latency_ms") or 0) + (0 if rt == "auto" else review_minutes * 60_000)
+                     for r, rt in zip(rows, routes)]
+        result.append({"threshold": threshold, "auto_rate": round(len(auto) / n, 4) if n else 0.0,
+                       "auto_error_rate": round(errs / len(auto), 4) if auto else None, "human_items": human,
+                       "gpu_usd": round(gpu, 6), "human_usd": round(human_cost, 6),
+                       "total_usd": round(gpu + human_cost, 6),
+                       "p95_latency_ms": round(percentile(effective, .95), 2) if effective else None})
+    return result
 
 
 # ================================================================ BD — VLM-as-judge
@@ -368,8 +406,11 @@ def cohen_kappa(a: list, b: list) -> float | None:
     κ = (p_o - p_e) / (1 - p_e); p_o = tỉ lệ trùng, p_e = Σ_c P_a(c)·P_b(c).
     Độ dài khác nhau -> ValueError. Rỗng -> None. p_e == 1 -> 1.0 nếu p_o == 1, ngược lại 0.0.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: cohen_kappa")
+    if len(a)!=len(b): raise ValueError("label lists must have equal length")
+    if not a: return None
+    n=len(a); po=sum(x==y for x,y in zip(a,b))/n; cats=set(a)|set(b)
+    pe=sum((a.count(c)/n)*(b.count(c)/n) for c in cats)
+    return round((po-pe)/(1-pe),4) if pe<1 else (1.0 if po==1 else 0.0)
 
 
 # ================================================================ BE — Set-of-Mark

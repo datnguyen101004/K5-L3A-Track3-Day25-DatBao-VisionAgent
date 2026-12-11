@@ -1,9 +1,7 @@
 {
-  "group_name": "TODO",
+  "group_name": "DatBao",
   "members": [
-    {"name": "TODO", "student_id": "TODO", "role": "Infra & Sweep Lead"},
-    {"name": "TODO", "student_id": "TODO", "role": "Data & Probe Lead"},
-    {"name": "TODO", "student_id": "TODO", "role": "Core Pipeline Lead"},
-    {"name": "TODO", "student_id": "TODO", "role": "Stress Test & QA Lead"}
+    {"name": "Phạm Nguyễn Tất Đạt", "student_id": "TODO", "role": "Infra & Sweep Lead + Data & Probe Lead"},
+    {"name": "Ngô Gia Bảo", "student_id": "2A202603482", "role": "Core Pipeline Lead + Stress Test & QA Lead"}
   ]
 }
